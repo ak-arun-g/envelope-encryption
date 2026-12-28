@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Envelope Encryption for NGINX Plus</title>
+  <meta name="description" content="Decrypts encrypted API payloads at NGINX Plus so a WAF such as BIG-IP can inspect them, then encrypts the responses. No backend changes.">
+  <meta name="theme-color" content="#1e1e1e">
+  <link rel="canonical" href="https://ak-arun-g.github.io/envelope-encryption/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Envelope Encryption for NGINX Plus">
+  <meta property="og:description" content="Decrypts encrypted API payloads at NGINX Plus so a WAF such as BIG-IP can inspect them, then encrypts the responses. No backend changes.">
+  <meta property="og:url" content="https://ak-arun-g.github.io/envelope-encryption/">
+  <meta name="twitter:card" content="summary">
+  <script>(function(){var t=null;try{t=localStorage.getItem('ew-color-mode')}catch(e){}if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}document.documentElement.setAttribute('data-theme',t)})()</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><span>ak-arun-g</span><span class="brand-slash">/</span><span>envelope-encryption</span></a>
+      <nav class="nav-links" id="primary-nav" aria-label="Primary"><a href="#problem">Problem</a><a href="#architecture">Architectures</a><a href="#algorithms">Algorithms</a><a href="#protocol">Protocol</a><a href="#security">Security</a><a href="#deploy">Deploy</a><a href="performance.html">Performance</a></nav>
+      <div class="header-actions">
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="primary-nav"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle color theme"></button>
+      </div>
+    </div>
+  </header>
+  <main id="main"><section class="hero"><div class="container"><div class="hero-grid"><div class="hero-copy">
+<div class="hero-meta">Product Documentation &amp; Architecture · NGINX Plus · BIG-IP</div>
+<h1>Envelope Encryption <span class="h1-soft">for NGINX Plus</span></h1>
+<p class="hero-lead">Mobile and web apps encrypt the API payload itself, not only the connection. <strong>NGINX Plus decrypts it</strong>, so your WAF can inspect real JSON and your backend stays unchanged, then encrypts the response on its way out.</p>
+<div class="hero-actions"><a class="btn btn-primary" href="#architecture">See the architectures</a><a class="btn btn-secondary" href="performance.html">Latency and sizing</a></div>
+</div>
+<div class="hero-visual" role="img" aria-label="The client sends an encrypted payload to NGINX Plus, which forwards readable JSON over HTTPS to BIG-IP WAF and then the backend">
+<svg viewBox="0 0 470 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--signal)"/></marker></defs>
+<g class="v-nodes"><rect x="4" y="30" width="120" height="64" rx="5"/><text x="64" y="58" text-anchor="middle" class="v-strong">Client app</text><text x="64" y="76" text-anchor="middle">encrypts</text></g>
+<g class="v-hub"><rect x="316" y="30" width="150" height="64" rx="5"/><text x="391" y="58" text-anchor="middle" class="v-strong">NGINX Plus</text><text x="391" y="76" text-anchor="middle">decrypts</text></g>
+<g class="v-ce"><rect x="316" y="180" width="150" height="64" rx="5"/><text x="391" y="208" text-anchor="middle" class="v-strong">BIG-IP WAF</text><text x="391" y="226" text-anchor="middle">inspects JSON</text>
+<rect x="4" y="180" width="120" height="64" rx="5"/><text x="64" y="208" text-anchor="middle" class="v-strong">Backend</text><text x="64" y="226" text-anchor="middle">unchanged</text></g>
+<path class="v-flow-out" d="M124 62 L312 62" marker-end="url(#ah)"/><text x="218" y="50" text-anchor="middle" class="v-accent">HTTPS</text><text x="218" y="82" text-anchor="middle" class="v-dim">{"data":"6Z9/9qf…"}</text>
+<path class="v-flow-out" d="M391 94 L391 176" marker-end="url(#ah)"/><text x="380" y="140" text-anchor="end" class="v-accent">HTTPS</text>
+<path class="v-flow-out" d="M316 212 L128 212" marker-end="url(#ah)"/><text x="220" y="200" text-anchor="middle" class="v-accent">HTTPS</text><text x="220" y="232" text-anchor="middle" class="v-dim">{"amount":1000}</text>
+<text x="4" y="285" class="v-dim">Responses return the same way, encrypted by NGINX</text>
+</svg></div></div>
+<div class="spec-bar" aria-label="Key facts">
+<div class="spec-item"><span class="spec-key">Added latency</span><span class="spec-val">0.47 ms median at 500 requests/s on 1 vCPU (<a href="performance.html">details</a>)</span></div>
+<div class="spec-item"><span class="spec-key">Algorithms</span><span class="spec-val">6 key-protection × 7 payload methods</span></div>
+<div class="spec-item"><span class="spec-key">Backend changes</span><span class="spec-val">None</span></div>
+<div class="spec-item"><span class="spec-key">Runs in</span><span class="spec-val">NGINX worker process, no sidecar</span></div>
+</div></div></section><section id="problem" class="section"><div class="container">
+<div class="section-header"><span class="section-label">01 / The Problem</span><h2>Encrypted payloads blind your security tools</h2><p>Banks, insurers and payment apps often encrypt request bodies inside HTTPS, so that data stays protected through CDNs, proxies and anything else that ends the TLS connection early.</p></div>
+<div class="contract-layout"><ul class="invariants-list">
+<li><strong>The WAF cannot inspect what it cannot read</strong><span>To a WAF, an encrypted body is one opaque string. SQL injection inside it passes straight through.</span></li>
+<li><strong>Every backend needs crypto code</strong><span>Each service team implements decryption, handles private keys and fixes the same mistakes.</span></li>
+<li><strong>Private keys spread</strong><span>The more services that decrypt, the more places a key can leak from.</span></li></ul>
+<ul class="invariants-list">
+<li><strong>With this solution: decrypt once, at the edge</strong><span>NGINX Plus opens the envelope before the WAF, so the WAF sees normal JSON in both directions.</span></li>
+<li><strong>Backends stay as they are</strong><span>They receive and return plain JSON over HTTPS. No libraries and no keys.</span></li>
+<li><strong>One place for keys and policy</strong><span>Allowed algorithms, key rotation and audit logging live in one configuration.</span></li></ul></div></div></section><section class="section section-tight" aria-labelledby="how"><div class="container"><h2 id="how" class="visually-hidden">How it works</h2><ol class="steps-row">
+<li class="step-card"><span class="step-num">01</span><h3>Client seals</h3><p>The app encrypts the payload with a random one-time data key, then encrypts that key with the server's public key.</p></li>
+<li class="step-card"><span class="step-num">02</span><h3>NGINX opens</h3><p>NGINX Plus recovers the data key with its private key, checks that nothing was altered and forwards readable JSON.</p></li>
+<li class="step-card"><span class="step-num">03</span><h3>NGINX seals the reply</h3><p>The response is encrypted with the same data key and a new random IV. Only that client can read it.</p></li></ol></div></section><section id="architecture" class="section section-alt"><div class="container">
+<div class="section-header"><span class="section-label">02 / Architectures</span><h2>Where it fits in your network</h2><p>The gateway keeps no state between requests, so any number of instances can run side by side.</p></div>
+<div class="arch-shell"><div class="arch-toolbar"><h3>NGINX Plus in front of BIG-IP WAF (recommended)</h3></div><ol class="flow"><li><strong>Client</strong><span>Mobile or web app</span><span class="state">payload encrypted</span></li><li class="hop">HTTPS<br>encrypted payload</li><li class=is-gateway><strong>NGINX Plus</strong><span>Decrypts requests, encrypts responses</span><span class="state">holds the private key</span></li><li class="hop">HTTPS<br>readable JSON</li><li><strong>BIG-IP WAF</strong><span>Inspects and enforces policy</span><span class="state">payload readable</span></li><li class="hop">HTTPS<br>readable JSON</li><li><strong>Backend</strong><span>API servers</span><span class="state">payload readable</span></li></ol><p class="arch-note">NGINX Plus decrypts the payload and opens a new HTTPS connection to BIG-IP. The WAF inspects readable JSON in both directions, then re-encrypts to the backend. If it blocks a request, its block page also reaches the client encrypted. Configure BIG-IP to trust <code>X-Forwarded-For</code> from NGINX so that it sees the real client address.</p></div><div class="arch-shell"><div class="arch-toolbar"><h3>NGINX Plus directly to the backend</h3></div><ol class="flow"><li><strong>Client</strong><span>Mobile or web app</span><span class="state">payload encrypted</span></li><li class="hop">HTTPS<br>encrypted payload</li><li class=is-gateway><strong>NGINX Plus</strong><span>Decrypts requests, encrypts responses</span><span class="state">holds the private key</span></li><li class="hop">HTTPS<br>readable JSON</li><li><strong>Backend</strong><span>API servers</span><span class="state">payload readable</span></li></ol><p class="arch-note">For APIs without a separate WAF tier. Use HTTPS to the backend, because the payload is readable after NGINX.</p></div><div class="arch-shell"><div class="arch-toolbar"><h3>Load balancer or CDN in front</h3></div><ol class="flow"><li><strong>Client</strong><span>Mobile or web app</span><span class="state">payload encrypted</span></li><li class="hop">HTTPS</li><li><strong>BIG-IP LTM or CDN</strong><span>Balances connections</span><span class="state">payload encrypted</span></li><li class="hop">HTTPS<br>encrypted payload</li><li class=is-gateway><strong>NGINX Plus × N</strong><span>Identical instances</span><span class="state">holds the private key</span></li><li class="hop">HTTPS<br>readable JSON</li><li><strong>WAF and backend</strong><span>As above</span><span class="state">payload readable</span></li></ol><p class="arch-note">The tier in front may end TLS, but it only ever sees the encrypted payload. It must pass the <code>X-Enc-*</code> headers through unchanged. Give every NGINX Plus instance the same keys.</p></div><p class="note" style="margin-top:1.25rem">What was tested: the first two layouts, end to end. In the first, an NGINX server stood in for BIG-IP: it inspected the decrypted JSON and blocked an SQL-injection attempt, with HTTPS on every hop. BIG-IP itself was not part of the test, and the third layout follows from the design but was not tested.</p></div></section><section id="algorithms" class="section"><div class="container">
+<div class="section-header"><span class="section-label">03 / Algorithms</span><h2>Choose the encryption your clients already use</h2><p>Any key method works with any payload method. The server lists what is allowed. The client names its choice in a header, or leaves it out where the gateway can detect it.</p></div>
+<h3 class="sub">Protecting the data key</h3><div class="table-wrap"><table class="matrix-table"><thead><tr><th scope="col">Name</th><th scope="col">Meaning</th><th scope="col">Detected automatically</th></tr></thead><tbody><tr><td class="num" data-label="Name"><strong><code>RSA-OAEP-256</code></strong></td><td class="num" data-label="Meaning">RSA, OAEP SHA-256, MGF1 SHA-256</td><td class="num" data-label="Detected automatically">Yes, the RSA default</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>RSA-OAEP-384</code></strong></td><td class="num" data-label="Meaning">RSA, OAEP SHA-384, MGF1 SHA-384</td><td class="num" data-label="Detected automatically">No</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>RSA-OAEP-512</code></strong></td><td class="num" data-label="Meaning">RSA, OAEP SHA-512, MGF1 SHA-512</td><td class="num" data-label="Detected automatically">No</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>RSA-OAEP-256-MGF1SHA1</code></strong></td><td class="num" data-label="Meaning">RSA, OAEP SHA-256, MGF1 SHA-1. The Java and Android default for <code>OAEPWithSHA-256AndMGF1Padding</code></td><td class="num" data-label="Detected automatically">No</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>RSA-OAEP</code></strong></td><td class="num" data-label="Meaning">RSA, OAEP SHA-1, MGF1 SHA-1, for older clients</td><td class="num" data-label="Detected automatically">No</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>ECDH-ES+A256KW</code></strong></td><td class="num" data-label="Meaning">Elliptic curve P-256 or P-384 with AES-256 key wrap</td><td class="num" data-label="Detected automatically">Yes</td></tr>
+</tbody></table></div><h3 class="sub">Encrypting the payload</h3><div class="table-wrap"><table class="matrix-table"><thead><tr><th scope="col">Name</th><th scope="col">Meaning</th><th scope="col">Key / IV / tag bytes</th><th scope="col">Detected automatically</th></tr></thead><tbody><tr><td class="num" data-label="Name"><strong><code>A256GCM</code></strong></td><td class="num" data-label="Meaning">AES-256-GCM</td><td class="num" data-label="Key / IV / tag bytes">32 / 12 / 16</td><td class="num" data-label="Detected automatically">Yes</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>A192GCM</code></strong></td><td class="num" data-label="Meaning">AES-192-GCM</td><td class="num" data-label="Key / IV / tag bytes">24 / 12 / 16</td><td class="num" data-label="Detected automatically">Yes</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>A128GCM</code></strong></td><td class="num" data-label="Meaning">AES-128-GCM</td><td class="num" data-label="Key / IV / tag bytes">16 / 12 / 16</td><td class="num" data-label="Detected automatically">Yes</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>C20P</code></strong></td><td class="num" data-label="Meaning">ChaCha20-Poly1305. Not FIPS approved</td><td class="num" data-label="Key / IV / tag bytes">32 / 12 / 16</td><td class="num" data-label="Detected automatically">No</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>A256CBC-HS512</code></strong></td><td class="num" data-label="Meaning">AES-256-CBC with HMAC-SHA-512</td><td class="num" data-label="Key / IV / tag bytes">64 / 16 / 32</td><td class="num" data-label="Detected automatically">Yes</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>A192CBC-HS384</code></strong></td><td class="num" data-label="Meaning">AES-192-CBC with HMAC-SHA-384</td><td class="num" data-label="Key / IV / tag bytes">48 / 16 / 24</td><td class="num" data-label="Detected automatically">Yes</td></tr>
+<tr><td class="num" data-label="Name"><strong><code>A128CBC-HS256</code></strong></td><td class="num" data-label="Meaning">AES-128-CBC with HMAC-SHA-256</td><td class="num" data-label="Key / IV / tag bytes">32 / 16 / 16</td><td class="num" data-label="Detected automatically">Yes</td></tr>
+</tbody></table></div><p class="note">RSA PKCS#1 v1.5 and AES-CBC or AES-CTR without a MAC are deliberately not supported. They are open to padding-oracle or tampering attacks.</p></div></section><section id="protocol" class="section section-alt"><div class="container">
+<div class="section-header"><span class="section-label">04 / Protocol</span><h2>What goes over the wire</h2><p>A second format carries every field in the JSON body, for clients that cannot set headers beyond <code>X-Encrypted</code>.</p></div>
+<div class="contract-layout"><div class="code-panel"><div class="code-header"><span>Request</span><button class="copy-btn" type="button" data-copy-target="ex-req">Copy</button></div><pre><code id="ex-req">POST /api/v1/transactions HTTP/1.1
+X-Enc-Key: &lt;base64: data key, encrypted with the server&#x27;s public key&gt;
+X-Enc-Iv: &lt;base64: 12-byte IV&gt;
+X-Enc-Key-Alg: RSA-OAEP-256
+X-Enc-Content-Alg: A256GCM
+Content-Type: application/json
+
+{&quot;data&quot;: &quot;&lt;base64: ciphertext followed by the 16-byte tag&gt;&quot;}</code></pre></div><div class="code-panel"><div class="code-header"><span>Response</span><button class="copy-btn" type="button" data-copy-target="ex-res">Copy</button></div><pre><code id="ex-res">HTTP/1.1 200 OK
+X-Enc-Iv: &lt;base64: new IV&gt;
+X-Enc-Content-Alg: A256GCM
+Content-Type: application/json
+
+{&quot;data&quot;: &quot;&lt;base64: ciphertext followed by the tag&gt;&quot;}</code></pre></div></div><h3 class="sub">Client example (browser or Node.js 20+)</h3><div class="code-panel"><div class="code-header"><span>JavaScript, RSA-OAEP-256 with A256GCM</span><button class="copy-btn" type="button" data-copy-target="ex-client">Copy</button></div><pre><code id="ex-client">const toBase64 = (bytes) =&gt; btoa(Array.from(new Uint8Array(bytes), (b) =&gt; String.fromCharCode(b)).join(&#x27;&#x27;));
+const fromBase64 = (text) =&gt; Uint8Array.from(atob(text), (c) =&gt; c.charCodeAt(0));
+
+// publicKeyPem ships with your app.
+async function callApi(url, payload, publicKeyPem) {
+  const publicKey = await crypto.subtle.importKey(
+    &#x27;spki&#x27;, fromBase64(publicKeyPem.replace(/-----[^-]+-----|\s/g, &#x27;&#x27;)),
+    { name: &#x27;RSA-OAEP&#x27;, hash: &#x27;SHA-256&#x27; }, false, [&#x27;wrapKey&#x27;]);
+
+  // A new data key and IV for every request.
+  const dataKey = await crypto.subtle.generateKey({ name: &#x27;AES-GCM&#x27;, length: 256 }, true, [&#x27;encrypt&#x27;, &#x27;decrypt&#x27;]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt(
+    { name: &#x27;AES-GCM&#x27;, iv }, dataKey, new TextEncoder().encode(JSON.stringify(payload)));
+
+  const response = await fetch(url, {
+    method: &#x27;POST&#x27;,
+    headers: {
+      &#x27;Content-Type&#x27;: &#x27;application/json&#x27;,
+      &#x27;X-Enc-Key&#x27;: toBase64(await crypto.subtle.wrapKey(&#x27;raw&#x27;, dataKey, publicKey, &#x27;RSA-OAEP&#x27;)),
+      &#x27;X-Enc-Iv&#x27;: toBase64(iv),
+    },
+    body: JSON.stringify({ data: toBase64(sealed) }),
+  });
+
+  const responseIv = response.headers.get(&#x27;X-Enc-Iv&#x27;);
+  if (!responseIv) throw new Error(`Rejected by the gateway: HTTP ${response.status}`);
+  const { data } = await response.json();
+  const plain = await crypto.subtle.decrypt(
+    { name: &#x27;AES-GCM&#x27;, iv: fromBase64(responseIv) }, dataKey, fromBase64(data));
+  return { status: response.status, body: new TextDecoder().decode(plain) };
+}</code></pre></div></div></section><section id="security" class="section"><div class="container">
+<div class="section-header"><span class="section-label">05 / Security</span><h2>What it guarantees, and what it does not</h2><p></p></div>
+<div class="contract-layout"><div><h3>Guarantees</h3><ul class="invariants-list">
+<li><strong>Altered data is rejected</strong><span>Every algorithm is authenticated. A changed byte in the ciphertext, tag, IV or key means the request never reaches the backend.</span></li>
+<li><strong>Plaintext is never sent by mistake</strong><span>If a response cannot be encrypted, the connection is closed.</span></li>
+<li><strong>Encryption cannot be skipped</strong><span>Unencrypted requests are rejected by default.</span></li>
+<li><strong>Errors reveal nothing useful</strong><span>Every decryption failure looks the same to the client. The cause is only in the server log.</span></li>
+<li><strong>Bad configuration fails early</strong><span>NGINX does not start with an unknown algorithm or an unreadable key.</span></li></ul></div>
+<div><h3>Your responsibility</h3><ul class="invariants-list">
+<li><strong>Replay</strong><span>A captured request can be sent again. Put a transaction ID and timestamp in the payload, and have the backend reject duplicates.</span></li>
+<li><strong>URL and headers</strong><span>Only the body is protected. Anything that matters for security belongs inside it.</span></li>
+<li><strong>The private key</strong><span>It is a file on the NGINX server, not in an HSM. If it is stolen, previously captured payloads can be decrypted, so restrict access and rotate it.</span></li>
+<li><strong>The network after NGINX</strong><span>Payloads are readable from there on. Use HTTPS on each hop.</span></li></ul></div></div></div></section><section id="deploy" class="section section-alt"><div class="container">
+<div class="section-header"><span class="section-label">06 / Deploy</span><h2>Configuration</h2><p>Built for NGINX Plus with the Lua dynamic module and OpenSSL 3.</p></div>
+<ol class="path-list"><li><strong>Install the module</strong><span>Add <code>nginx-plus-module-lua</code>, <code>nginx-plus-module-ndk</code> and <code>lua-cjson</code>, and copy the <code>envelope</code> Lua directory.</span></li>
+<li><strong>Create the keys</strong><span>RSA of at least 2048 bits, EC P-256 or EC P-384. Publish the public keys to your app teams.</span></li>
+<li><strong>Set the policy</strong><span>List the allowed algorithms and keys in <code>config.lua</code>.</span></li>
+<li><strong>Route the traffic</strong><span>Point <code>proxy_pass</code> at your BIG-IP virtual server or backend.</span></li></ol>
+<h3 class="sub">Forwarding to BIG-IP WAF over HTTPS</h3><div class="code-panel"><div class="code-header"><span>nginx.conf (excerpt)</span><button class="copy-btn" type="button" data-copy-target="ex-waf">Copy</button></div><pre><code id="ex-waf">upstream bigip_waf {
+    server waf.internal.example:443;   # BIG-IP virtual server
+    keepalive 32;
+}
+
+server {
+    listen 443 ssl;
+    set $envelope_audit &quot;-&quot;;
+    # ... certificates, body size limits ...
+
+    location /api/ {
+        access_by_lua_block        { require(&quot;envelope.handler&quot;).decrypt_request() }
+        header_filter_by_lua_block { require(&quot;envelope.handler&quot;).set_response_headers() }
+        body_filter_by_lua_block   { return require(&quot;envelope.handler&quot;).encrypt_response() }
+
+        proxy_pass https://bigip_waf;
+        proxy_http_version 1.1;
+        proxy_set_header Connection        &quot;&quot;;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header Accept-Encoding   &quot;&quot;;
+
+        proxy_ssl_verify              on;
+        proxy_ssl_trusted_certificate /etc/nginx/tls/internal-ca.crt;
+        proxy_ssl_server_name         on;
+        proxy_ssl_name                waf.internal.example;
+    }
+}</code></pre></div><h3 class="sub">Policy</h3><div class="code-panel"><div class="code-header"><span>envelope/config.lua</span><button class="copy-btn" type="button" data-copy-target="ex-policy">Copy</button></div><pre><code id="ex-policy">return {
+    require_encryption   = true,
+    allowed_key_algs     = { &quot;RSA-OAEP-256&quot;, &quot;ECDH-ES+A256KW&quot; },
+    allowed_content_algs = { &quot;A256GCM&quot; },
+    default_rsa_alg      = &quot;RSA-OAEP-256&quot;,
+    keys = {
+        { kid = &quot;rsa-1&quot;,     file = &quot;/etc/nginx/keys/private_key.pem&quot; },
+        { kid = &quot;ec-p256-1&quot;, file = &quot;/etc/nginx/keys/ec_p256_private.pem&quot; },
+    },
+    max_response_bytes = 10 * 1024 * 1024,
+}</code></pre></div></div></section><section id="faq" class="section"><div class="container">
+<div class="section-header"><span class="section-label">07 / Questions</span><h2>Common questions</h2><p></p></div>
+<div class="faq">
+<details><summary>Why not rely on HTTPS alone?</summary><p>HTTPS protects one connection at a time. Each CDN, proxy or load balancer that ends it can read the payload. Envelope encryption keeps the payload sealed until it reaches NGINX Plus.</p></details>
+<details><summary>How much latency does it add?</summary><p>0.47 ms at the median in our test at 500 requests per second on one vCPU. It depends mostly on your CPU and key type. See <a href="performance.html">Performance</a>.</p></details>
+<details><summary>Can we change keys without downtime?</summary><p>Yes. Add the new key with its own ID, release clients that name that ID, watch the audit log until the old ID is no longer used, then remove it.</p></details>
+<details><summary>What has been tested?</summary><p>118 automated end-to-end checks cover all 42 algorithm combinations, tampering, malformed input and policy. They ran on open source NGINX 1.22 with the same Lua module and OpenSSL 3.0. This release still has to be run on NGINX Plus, so repeat the suite on your Plus version before production.</p></details>
+</div></div></section></main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p style="margin:0;">Maintained by <a href="https://github.com/ak-arun-g" target="_blank" rel="noopener noreferrer">@ak-arun-g</a>. Contact your account team for access to the source and packages.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="performance.html">Performance</a>
+        <a href="https://ak-arun-g.github.io/">East-West API Telemetry</a>
+      </div>
+    </div>
+  </footer>
+  <button id="to-top" class="to-top" type="button" aria-label="Back to top" hidden>↑</button>
+  <script src="app.js"></script>
+</body>
+</html>

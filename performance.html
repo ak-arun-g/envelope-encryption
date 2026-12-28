@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Performance — Envelope Encryption for NGINX Plus</title>
+  <meta name="description" content="Measured latency, CPU cost and capacity of envelope encryption at NGINX, with and without encryption, by request rate and vCPU.">
+  <meta name="theme-color" content="#1e1e1e">
+  <link rel="canonical" href="https://ak-arun-g.github.io/envelope-encryption/performance.html">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Performance — Envelope Encryption for NGINX Plus">
+  <meta property="og:description" content="Measured latency, CPU cost and capacity of envelope encryption at NGINX, with and without encryption, by request rate and vCPU.">
+  <meta property="og:url" content="https://ak-arun-g.github.io/envelope-encryption/performance.html">
+  <meta name="twitter:card" content="summary">
+  <script>(function(){var t=null;try{t=localStorage.getItem('ew-color-mode')}catch(e){}if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}document.documentElement.setAttribute('data-theme',t)})()</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><span>ak-arun-g</span><span class="brand-slash">/</span><span>envelope-encryption</span></a>
+      <nav class="nav-links" id="primary-nav" aria-label="Primary"><a href="index.html">Overview</a><a href="#latency">Latency</a><a href="#capacity">Capacity</a><a href="#algorithms">Algorithms</a><a href="#size">Payload size</a><a href="#sizing">Sizing</a><a href="#method">Method</a></nav>
+      <div class="header-actions">
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="primary-nav"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle color theme"></button>
+      </div>
+    </div>
+  </header>
+  <main id="main"><section class="hero"><div class="container"><nav class="breadcrumb" aria-label="Breadcrumb"><a href="index.html">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Performance</span></nav>
+<h1>Performance</h1><p class="hero-lead">The same NGINX instance was measured with and without encryption at fixed request rates. The difference is what envelope encryption costs.</p>
+<div class="spec-bar"><div class="spec-item"><span class="spec-key">Added median latency</span><span class="spec-val">0.41 to 0.56 ms across all rates tested</span></div>
+<div class="spec-item"><span class="spec-key">Capacity per vCPU</span><span class="spec-val">2,046 requests/s with RSA-2048</span></div>
+<div class="spec-item"><span class="spec-key">Main cost</span><span class="spec-val">The private-key operation, once per request</span></div>
+<div class="spec-item"><span class="spec-key">p99, 1 vCPU at 1,000 requests/s</span><span class="spec-val">2.83 ms without, 44.57 ms with</span></div></div></div></section><section id="latency" class="section"><div class="container">
+<div class="section-header"><span class="section-label">01 / Latency</span><h2>Latency by request rate</h2><p>2 KB request and 2 KB response, RSA-2048 with AES-256-GCM, HTTPS on both sides of NGINX. “Without” is the same proxy with encryption turned off.</p></div>
+<p class="callout">These are laptop results on an Apple M4 Pro. Use them to see the shape of the cost, not as a promise for your hardware. The <a href="#sizing">calculator</a> below adjusts them to your CPU.</p><div class="table-wrap"><table class="matrix-table"><thead><tr><th scope="col">vCPU</th><th scope="col">Requests/s</th><th scope="col">p50 without</th><th scope="col">p50 with</th><th scope="col">Added p50</th><th scope="col">p95 without</th><th scope="col">p95 with</th><th scope="col">p99 without</th><th scope="col">p99 with</th><th scope="col">CPU used, with</th></tr></thead><tbody><tr><td class="num" data-label="vCPU"><strong>1</strong></td><td class="num" data-label="Requests/s">100</td><td class="num" data-label="p50 without">0.36 ms</td><td class="num" data-label="p50 with">0.86 ms</td><td class="num" data-label="Added p50"><strong>+0.50 ms</strong></td><td class="num" data-label="p95 without">1.03 ms</td><td class="num" data-label="p95 with">1.38 ms</td><td class="num" data-label="p99 without">3.80 ms</td><td class="num" data-label="p99 with">3.06 ms</td><td class="num" data-label="CPU used, with">7%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>1</strong></td><td class="num" data-label="Requests/s">250</td><td class="num" data-label="p50 without">0.25 ms</td><td class="num" data-label="p50 with">0.70 ms</td><td class="num" data-label="Added p50"><strong>+0.45 ms</strong></td><td class="num" data-label="p95 without">0.61 ms</td><td class="num" data-label="p95 with">1.14 ms</td><td class="num" data-label="p99 without">2.45 ms</td><td class="num" data-label="p99 with">2.94 ms</td><td class="num" data-label="CPU used, with">15%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>1</strong></td><td class="num" data-label="Requests/s">500</td><td class="num" data-label="p50 without">0.20 ms</td><td class="num" data-label="p50 with">0.67 ms</td><td class="num" data-label="Added p50"><strong>+0.47 ms</strong></td><td class="num" data-label="p95 without">0.57 ms</td><td class="num" data-label="p95 with">1.37 ms</td><td class="num" data-label="p99 without">2.22 ms</td><td class="num" data-label="p99 with">16.79 ms</td><td class="num" data-label="CPU used, with">29%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>1</strong></td><td class="num" data-label="Requests/s">1,000</td><td class="num" data-label="p50 without">0.18 ms</td><td class="num" data-label="p50 with">0.74 ms</td><td class="num" data-label="Added p50"><strong>+0.56 ms</strong></td><td class="num" data-label="p95 without">0.56 ms</td><td class="num" data-label="p95 with">1.96 ms</td><td class="num" data-label="p99 without">2.83 ms</td><td class="num" data-label="p99 with">44.57 ms</td><td class="num" data-label="CPU used, with">52%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>2</strong></td><td class="num" data-label="Requests/s">500</td><td class="num" data-label="p50 without">0.20 ms</td><td class="num" data-label="p50 with">0.62 ms</td><td class="num" data-label="Added p50"><strong>+0.42 ms</strong></td><td class="num" data-label="p95 without">0.43 ms</td><td class="num" data-label="p95 with">0.93 ms</td><td class="num" data-label="p99 without">2.02 ms</td><td class="num" data-label="p99 with">2.32 ms</td><td class="num" data-label="CPU used, with">13%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>2</strong></td><td class="num" data-label="Requests/s">1,000</td><td class="num" data-label="p50 without">0.19 ms</td><td class="num" data-label="p50 with">0.62 ms</td><td class="num" data-label="Added p50"><strong>+0.44 ms</strong></td><td class="num" data-label="p95 without">0.58 ms</td><td class="num" data-label="p95 with">1.34 ms</td><td class="num" data-label="p99 without">2.77 ms</td><td class="num" data-label="p99 with">4.65 ms</td><td class="num" data-label="CPU used, with">27%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>2</strong></td><td class="num" data-label="Requests/s">2,000</td><td class="num" data-label="p50 without">0.18 ms</td><td class="num" data-label="p50 with">0.60 ms</td><td class="num" data-label="Added p50"><strong>+0.42 ms</strong></td><td class="num" data-label="p95 without">0.61 ms</td><td class="num" data-label="p95 with">4.31 ms</td><td class="num" data-label="p99 without">3.94 ms</td><td class="num" data-label="p99 with">48.45 ms</td><td class="num" data-label="CPU used, with">53%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>4</strong></td><td class="num" data-label="Requests/s">1,000</td><td class="num" data-label="p50 without">0.18 ms</td><td class="num" data-label="p50 with">0.61 ms</td><td class="num" data-label="Added p50"><strong>+0.42 ms</strong></td><td class="num" data-label="p95 without">0.39 ms</td><td class="num" data-label="p95 with">1.02 ms</td><td class="num" data-label="p99 without">1.07 ms</td><td class="num" data-label="p99 with">3.25 ms</td><td class="num" data-label="CPU used, with">13%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>4</strong></td><td class="num" data-label="Requests/s">2,000</td><td class="num" data-label="p50 without">0.18 ms</td><td class="num" data-label="p50 with">0.59 ms</td><td class="num" data-label="Added p50"><strong>+0.41 ms</strong></td><td class="num" data-label="p95 without">0.35 ms</td><td class="num" data-label="p95 with">1.27 ms</td><td class="num" data-label="p99 without">0.99 ms</td><td class="num" data-label="p99 with">4.88 ms</td><td class="num" data-label="CPU used, with">26%</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>4</strong></td><td class="num" data-label="Requests/s">4,000</td><td class="num" data-label="p50 without">0.19 ms</td><td class="num" data-label="p50 with">0.60 ms</td><td class="num" data-label="Added p50"><strong>+0.41 ms</strong></td><td class="num" data-label="p95 without">0.60 ms</td><td class="num" data-label="p95 with">3.37 ms</td><td class="num" data-label="p99 without">2.87 ms</td><td class="num" data-label="p99 with">29.20 ms</td><td class="num" data-label="CPU used, with">51%</td></tr>
+</tbody></table></div><p class="note">The backend answers instantly in this test, so these figures are gateway time only. Add your own WAF, backend and network time. </p><h3 class="sub">Watch p99, not only the median</h3><p class="note">The median barely moves with load, but the slowest 1% of requests do. On one vCPU at 1,000 requests per second, p99 rises from 2.83 ms to 44.57 ms. Each private-key operation occupies a worker for a moment, so requests queue behind each other when they arrive together. Other software on the laptop added to these peaks, and p99 varied between rounds. For steady tail latency, keep the gateway well below half of its CPU.</p></div></section><section id="capacity" class="section section-alt"><div class="container">
+<div class="section-header"><span class="section-label">02 / Capacity</span><h2>Maximum throughput</h2><p>Requests per second with every vCPU fully busy, and CPU time per request. Run production well below these figures, because latency climbs steeply near the limit.</p></div>
+<div class="table-wrap"><table class="matrix-table"><thead><tr><th scope="col">vCPU</th><th scope="col">Max requests/s without</th><th scope="col">Max requests/s with</th><th scope="col">CPU per request without</th><th scope="col">CPU per request with</th></tr></thead><tbody><tr><td class="num" data-label="vCPU"><strong>1</strong></td><td class="num" data-label="Max requests/s without">24,985</td><td class="num" data-label="Max requests/s with">2,046</td><td class="num" data-label="CPU per request without">0.039 ms</td><td class="num" data-label="CPU per request with">0.483 ms</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>2</strong></td><td class="num" data-label="Max requests/s without">45,354</td><td class="num" data-label="Max requests/s with">4,149</td><td class="num" data-label="CPU per request without">0.040 ms</td><td class="num" data-label="CPU per request with">0.478 ms</td></tr>
+<tr><td class="num" data-label="vCPU"><strong>4</strong></td><td class="num" data-label="Max requests/s without">45,909</td><td class="num" data-label="Max requests/s with">7,870</td><td class="num" data-label="CPU per request without">0.047 ms</td><td class="num" data-label="CPU per request with">0.501 ms</td></tr>
+</tbody></table></div><p class="note">Without encryption, 2 and 4 vCPUs give the same figure because the load generator reached its own limit there. With encryption, capacity grows in step with vCPUs.</p></div></section><section id="algorithms" class="section"><div class="container">
+<div class="section-header"><span class="section-label">03 / Algorithms</span><h2>The key type matters most</h2><p>One vCPU, 2 KB payload. Latency at 500 requests per second.</p></div>
+<div class="table-wrap"><table class="matrix-table"><thead><tr><th scope="col">Method</th><th scope="col">p50</th><th scope="col">p95</th><th scope="col">Max requests/s</th><th scope="col">CPU per request</th></tr></thead><tbody><tr><td class="num" data-label="Method"><strong>RSA-2048 + AES-256-GCM</strong></td><td class="num" data-label="p50">0.63 ms</td><td class="num" data-label="p95">1.20 ms</td><td class="num" data-label="Max requests/s">2,006</td><td class="num" data-label="CPU per request">0.50 ms</td></tr>
+<tr><td class="num" data-label="Method"><strong>RSA-3072 + AES-256-GCM</strong></td><td class="num" data-label="p50">1.37 ms</td><td class="num" data-label="p95">7.01 ms</td><td class="num" data-label="Max requests/s">821</td><td class="num" data-label="CPU per request">1.20 ms</td></tr>
+<tr><td class="num" data-label="Method"><strong>ECDH P-256 + AES-256-GCM</strong></td><td class="num" data-label="p50">0.49 ms</td><td class="num" data-label="p95">1.20 ms</td><td class="num" data-label="Max requests/s">3,657</td><td class="num" data-label="CPU per request">0.27 ms</td></tr>
+<tr><td class="num" data-label="Method"><strong>RSA-2048 + AES-256-CBC-HMAC</strong></td><td class="num" data-label="p50">0.73 ms</td><td class="num" data-label="p95">2.08 ms</td><td class="num" data-label="Max requests/s">1,970</td><td class="num" data-label="CPU per request">0.50 ms</td></tr>
+</tbody></table></div><p class="note">If you need RSA-3072 strength at high request rates, ECDH P-256 offers comparable security at a fraction of the cost.</p></div></section><section id="size" class="section section-alt"><div class="container">
+<div class="section-header"><span class="section-label">04 / Payload Size</span><h2>Effect of request size</h2><p>One vCPU at 200 requests per second, RSA-2048 with AES-256-GCM. The response stays at 2 KB.</p></div>
+<div class="table-wrap"><table class="matrix-table"><thead><tr><th scope="col">Request</th><th scope="col">p50 without</th><th scope="col">p50 with</th><th scope="col">Added p50</th><th scope="col">p95 without</th><th scope="col">p95 with</th></tr></thead><tbody><tr><td class="num" data-label="Request"><strong>1 KB</strong></td><td class="num" data-label="p50 without">0.28 ms</td><td class="num" data-label="p50 with">0.74 ms</td><td class="num" data-label="Added p50"><strong>+0.46 ms</strong></td><td class="num" data-label="p95 without">0.73 ms</td><td class="num" data-label="p95 with">1.26 ms</td></tr>
+<tr><td class="num" data-label="Request"><strong>10 KB</strong></td><td class="num" data-label="p50 without">0.35 ms</td><td class="num" data-label="p50 with">0.83 ms</td><td class="num" data-label="Added p50"><strong>+0.48 ms</strong></td><td class="num" data-label="p95 without">1.39 ms</td><td class="num" data-label="p95 with">1.70 ms</td></tr>
+<tr><td class="num" data-label="Request"><strong>100 KB</strong></td><td class="num" data-label="p50 without">0.37 ms</td><td class="num" data-label="p50 with">1.12 ms</td><td class="num" data-label="Added p50"><strong>+0.76 ms</strong></td><td class="num" data-label="p95 without">0.84 ms</td><td class="num" data-label="p95 with">1.81 ms</td></tr>
+</tbody></table></div><p class="note">Base64 also makes encrypted bodies about a third larger on the network.</p></div></section><section id="sizing" class="section"><div class="container">
+<div class="section-header"><span class="section-label">05 / Sizing</span><h2>Estimate the vCPUs you need</h2><p>Run <code>openssl speed rsa2048</code> on your NGINX server and enter its <code>sign/s</code> result. The estimate scales our measured CPU time per request by that number.</p></div>
+<form id="sizing-form" class="calc" data-signs="2771" onsubmit="return false">
+<label>Peak requests per second<input id="calc-rps" type="number" min="1" value="2000"></label>
+<label>Method<select id="calc-key"><option value="0.497">RSA-2048 + AES-256-GCM</option><option value="1.204">RSA-3072 + AES-256-GCM</option><option value="0.272">ECDH P-256 + AES-256-GCM</option><option value="0.502">RSA-2048 + AES-256-CBC-HMAC</option></select></label>
+<label>Your RSA-2048 sign/s<input id="calc-signs" type="number" min="1" value="2771"></label>
+<label>Target CPU use (%)<input id="calc-util" type="number" min="10" max="90" value="40"></label>
+<div><span class="spec-key">Estimate</span><output id="calc-result"></output></div></form>
+<p class="note" style="margin-top:1rem">The estimate covers 2 KB payloads over kept-alive connections. New TLS handshakes cost another private-key operation each. Add capacity for the failure of one instance, and confirm with a load test on your own hardware.</p></div></section><section id="method" class="section section-alt"><div class="container">
+<div class="section-header"><span class="section-label">06 / Method</span><h2>How it was measured</h2><p></p></div>
+<ul class="invariants-list">
+<li><strong>Hardware</strong><span>Apple M4 Pro laptop (14 cores), Docker virtual machine with 14 vCPUs and 8 GB. The gateway was limited to 1, 2 or 4 vCPUs, with separate vCPUs for the load generator and the WAF stand-in. The laptop was running on battery with other containers active.</span></li>
+<li><strong>Software</strong><span>Open source NGINX 1.22.1 with the Lua module and OpenSSL 3.0. NGINX Plus was not measured.</span></li>
+<li><strong>Reference speed</strong><span>One vCPU performs 2,771 RSA-2048 and 986 RSA-3072 private-key operations per second (<code>openssl speed</code>).</span></li>
+<li><strong>Load</strong><span>Vegeta at a constant rate over kept-alive TLS connections. No request failed. Slow responses do not slow the load down, so queueing shows up in the results.</span></li>
+<li><strong>Path</strong><span>Client → HTTPS → NGINX → HTTPS → an NGINX server standing in for the WAF, which replies immediately.</span></li>
+<li><strong>Repeats</strong><span>3 rounds per row, alternating with and without encryption. Each figure is the median of the rounds. Measured on 2026-12-28.</span></li></ul></div></section></main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p style="margin:0;">Maintained by <a href="https://github.com/ak-arun-g" target="_blank" rel="noopener noreferrer">@ak-arun-g</a>. Contact your account team for access to the source and packages.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="performance.html">Performance</a>
+        <a href="https://ak-arun-g.github.io/">East-West API Telemetry</a>
+      </div>
+    </div>
+  </footer>
+  <button id="to-top" class="to-top" type="button" aria-label="Back to top" hidden>↑</button>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+/* Additions to the shared documentation stylesheet */
+.flow { display: flex; align-items: stretch; gap: 0; margin: 0; padding: 1.25rem; list-style: none; }
+.flow li { flex: 1 1 0; min-width: 0; padding: 0.9rem 1rem; background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+.flow li.is-gateway { background: var(--signal-bg); border-color: var(--signal-border); }
+.flow li.hop { flex: 0 0 6.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 0.4rem; background: none; border: 0; text-align: center; font-family: var(--font-mono); font-size: 0.7rem; line-height: 1.35; color: var(--fg-muted); }
+.flow li.hop::after { content: "→"; font-size: 1.1rem; color: var(--signal); }
+.flow strong { display: block; font-size: 0.95rem; }
+.flow span { font-size: 0.82rem; color: var(--fg-muted); }
+.flow .state { display: block; margin-top: 0.5rem; font-family: var(--font-mono); font-size: 0.72rem; color: var(--signal); }
+.arch-shell + .arch-shell { margin-top: 1.5rem; }
+.arch-shell > .arch-toolbar h3 { margin: 0; font-size: 1rem; }
+.arch-note { margin: 0; padding: 0 1.25rem 1.25rem; font-size: 0.88rem; color: var(--fg-muted); max-width: 85ch; }
+.num { font-variant-numeric: tabular-nums; }
+.table-wrap + p, .table-wrap + h3 { margin-top: 1rem; }
+.section h3.sub { margin: 2.25rem 0 0.75rem; font-size: 1.1rem; }
+.note { font-size: 0.88rem; color: var(--fg-muted); max-width: 80ch; }
+.callout { margin: 0 0 1.5rem; padding: 0.9rem 1.1rem; border: 1px solid var(--signal-border); border-radius: var(--radius); background: var(--signal-bg); font-size: 0.92rem; }
+.calc { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 1rem; align-items: end; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.calc label { display: block; font-size: 0.82rem; font-weight: 600; }
+.calc input, .calc select { width: 100%; margin-top: 0.35rem; padding: 0.5rem 0.6rem; font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+.calc output { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; white-space: nowrap; }
+.spec-list li { margin-bottom: 0.5rem; }
+.code-panel { min-width: 0; }
+.contract-layout > * { min-width: 0; }
+@media (max-width: 860px) {
+  .flow { flex-direction: column; }
+  .flow li.hop { flex: none; padding: 0.5rem; }
+  .flow li.hop::after { content: "↓"; }
+  .calc { grid-template-columns: 1fr 1fr; }
+}
