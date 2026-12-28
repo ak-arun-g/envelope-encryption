@@ -99,18 +99,42 @@
     });
   });
 
-  // Sizing calculator (performance page). Baseline values are measured, see the tables above it.
+  // Sizing calculator (performance page). CPU costs in ms, measured on the reference machine.
   const calc = document.getElementById('sizing-form');
   if (calc) {
-    const field = (id) => Number(document.getElementById(id).value);
+    const el = (id) => document.getElementById(id);
+    const field = (id) => (el(id).checkValidity() ? el(id).valueAsNumber : NaN);
+    const method = () => el('calc-key').selectedOptions[0];
+    const MEASURED_KB = 2;
+
     const update = () => {
-      const option = document.getElementById('calc-key').selectedOptions[0];
-      const speedRatio = Number(calc.dataset.signs) / field('calc-signs');
-      const cores = (field('calc-rps') * Number(option.value) * speedRatio) / 1000 / (field('calc-util') / 100);
-      document.getElementById('calc-result').textContent =
-        Number.isFinite(cores) && cores > 0 ? `${Math.max(1, Math.ceil(cores))} vCPU` : '–';
+      const referenceSpeed = Number(method().dataset.speed);
+      const keyCost = 1000 / referenceSpeed;
+      const slowdown = referenceSpeed / (field('calc-speed') / field('calc-vcpus'));
+      const otherCost = Number(method().value) - keyCost
+        + (field('calc-req') - MEASURED_KB) * Number(calc.dataset.requestKb)
+        + (field('calc-res') - MEASURED_KB) * Number(calc.dataset.responseKb)
+        + (field('calc-new') / 100) * Number(calc.dataset.handshake);
+      // A faster key operation does not prove that the rest of the work is faster too.
+      const msPerRequest = keyCost * slowdown + otherCost * Math.max(1, slowdown);
+      const vcpus = (field('calc-rps') * msPerRequest) / 1000 / (field('calc-util') / 100);
+
+      const valid = Number.isFinite(vcpus);
+      el('calc-result').textContent = valid ? `${Math.ceil(vcpus)} vCPU` : '–';
+      el('calc-detail').textContent = valid
+        ? `${msPerRequest.toFixed(2)} ms of CPU per request`
+        : 'Fill in every field with a value in range.';
     };
+
+    el('calc-key').addEventListener('change', () => {
+      const { speed, bench, unit } = method().dataset;
+      el('calc-unit').textContent = unit;
+      el('calc-speed').value = speed;
+      el('calc-vcpus').value = 1;
+      el('calc-command').textContent = `openssl speed -multi $(nproc) ${bench}`;
+    });
     calc.addEventListener('input', update);
+    calc.addEventListener('change', update);
     update();
   }
 })();

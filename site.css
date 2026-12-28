@@ -15,11 +15,12 @@
 .section h3.sub { margin: 2.25rem 0 0.75rem; font-size: 1.1rem; }
 .note { font-size: 0.88rem; color: var(--fg-muted); max-width: 80ch; }
 .callout { margin: 0 0 1.5rem; padding: 0.9rem 1.1rem; border: 1px solid var(--signal-border); border-radius: var(--radius); background: var(--signal-bg); font-size: 0.92rem; }
-.calc { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 1rem; align-items: end; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.calc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; align-items: end; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .calc label { display: block; font-size: 0.82rem; font-weight: 600; }
 .calc input, .calc select { width: 100%; margin-top: 0.35rem; padding: 0.5rem 0.6rem; font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
 .calc output { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; white-space: nowrap; }
-.spec-list li { margin-bottom: 0.5rem; }
+.calc-output { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.calc-output .note { margin: 0; }
 .code-panel { min-width: 0; }
 .contract-layout > * { min-width: 0; }
 @media (max-width: 860px) {
